@@ -24,9 +24,8 @@ const STORAGE_KEY = '@pdf_manager_files';
 const THEME_KEY = '@pdf_manager_theme';
 const DIRECTORY_KEY = '@pdf_manager_saved_directory';
 
-// Passe <BENUTZERNAME>, <REPO-NAME> und ggf. <BRANCH> (z. B. main) an dein GitHub-Repo an:
 const HEADER_IMAGE_URL =
-  'https://raw.githubusercontent.com/<BENUTZERNAME>/<REPO-NAME>/main/header.png';
+  'https://raw.githubusercontent.com/ozgur-glitch/PDF-Manager/main/header.png';
 
 export default function App() {
   const [pdfs, setPdfs] = useState([]);
