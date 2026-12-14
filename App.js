@@ -9,7 +9,8 @@ import {
   Alert,
   SafeAreaView,
   Modal,
-  Switch
+  Switch,
+  Image
 } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as DocumentPicker from 'expo-document-picker';
@@ -23,13 +24,20 @@ const STORAGE_KEY = '@pdf_manager_files';
 const THEME_KEY = '@pdf_manager_theme';
 const DIRECTORY_KEY = '@pdf_manager_saved_directory';
 
+// Passe <BENUTZERNAME>, <REPO-NAME> und ggf. <BRANCH> (z. B. main) an dein GitHub-Repo an:
+const HEADER_IMAGE_URL =
+  'https://raw.githubusercontent.com/<BENUTZERNAME>/<REPO-NAME>/main/header.png';
+
 export default function App() {
   const [pdfs, setPdfs] = useState([]);
   const [previewItem, setPreviewItem] = useState(null);
   const [totalPages, setTotalPages] = useState(1);
 
-  // Zustand für das Benutzerhandbuch-Modal
-  const [isGuideVisible, setIsGuideVisible] = useState(false);
+  // Aktiver Tab: 'home' (Dokumente) oder 'more' (Dark Mode, Handbuch, Entwicklerinfo)
+  const [activeTab, setActiveTab] = useState('home');
+
+  // Benutzerhandbuch im Tab "Mehr": standardmäßig zugeklappt
+  const [isGuideExpanded, setIsGuideExpanded] = useState(false);
 
   // Referenz für den PDF-Viewer, um zu bestimmten Seiten zu springen
   const pdfRef = useRef(null);
@@ -125,14 +133,14 @@ export default function App() {
         const imageUri = scannedImages[0];
         const pdfDoc = await PDFDocument.create();
         const page = pdfDoc.addPage([595.28, 841.89]);
-        
+
         const imageBytes = await FileSystem.readAsStringAsync(imageUri, {
           encoding: FileSystem.EncodingType.Base64,
         });
-        
+
         const embeddedImage = await pdfDoc.embedJpg(imageBytes);
         const { width, height } = embeddedImage.scaleToFit(500, 750);
-        
+
         page.drawImage(embeddedImage, {
           x: (595.28 - width) / 2,
           y: (841.89 - height) / 2,
@@ -234,8 +242,8 @@ export default function App() {
 
   const rotateSelectedPages = async (direction) => {
     if (!previewItem) return;
-    const pagesToRotate = selectedPages.length > 0 
-      ? selectedPages 
+    const pagesToRotate = selectedPages.length > 0
+      ? selectedPages
       : Array.from({ length: totalPages }, (_, i) => i + 1);
 
     const delta = direction === 'left' ? -90 : 90;
@@ -460,154 +468,192 @@ export default function App() {
   const currentStyles = isDarkMode ? darkStyles : lightStyles;
 
   return (
-    <SafeAreaView style={[styles.container, currentStyles.container]}>
-      <StatusBar style="light" />
+    <View style={[styles.container, currentStyles.container]}>
+      <StatusBar style="light" translucent backgroundColor="transparent" />
+
+      {/* Vollbild-Header direkt oben am Rand (ohne eigene Überschrift, da in header.png enthalten) */}
       <View style={styles.header}>
-        <Text style={styles.headerTitle}>📄 PDF-Manager Pro</Text>
+        <Image
+          source={{ uri: HEADER_IMAGE_URL }}
+          style={styles.headerImage}
+          resizeMode="cover"
+        />
       </View>
 
-      <ScrollView contentContainerStyle={styles.content}>
-        {/* Dark Mode Switch */}
-        <View style={[styles.cardRow, currentStyles.card]}>
-          <Text style={[styles.rowText, currentStyles.text]}>🌙 Dark Mode</Text>
-          <Switch value={isDarkMode} onValueChange={toggleTheme} />
-        </View>
-
-        {/* Datei hinzufügen & Kamera */}
-        <View style={styles.buttonRow}>
-          <TouchableOpacity style={[styles.pickerButton, { flex: 1, marginRight: 6 }]} onPress={pickDocument}>
-            <Text style={styles.pickerButtonText}>📂 PDF wählen</Text>
-          </TouchableOpacity>
-          <TouchableOpacity style={[styles.pickerButton, { flex: 1, marginLeft: 6, backgroundColor: '#059669' }]} onPress={takePhotoAndSaveAsPdf}>
-            <Text style={styles.pickerButtonText}>📷 Foto-Scan</Text>
-          </TouchableOpacity>
-        </View>
-
-        {/* Anleitung Button */}
-        <TouchableOpacity style={[styles.actionBtn, { backgroundColor: '#4f46e5', marginBottom: 12 }]} onPress={() => setIsGuideVisible(true)}>
-          <Text style={styles.actionBtnText}>📖 Benutzerhandbuch öffnen</Text>
+      {/* Tab-Leiste */}
+      <View style={[styles.tabBar, currentStyles.tabBar]}>
+        <TouchableOpacity
+          style={[styles.tabButton, activeTab === 'home' && styles.tabButtonActive]}
+          onPress={() => setActiveTab('home')}
+        >
+          <Text style={[styles.tabButtonText, activeTab === 'home' && styles.tabButtonTextActive]}>
+            📄 Dokumente
+          </Text>
         </TouchableOpacity>
 
-        {/* Sortier-Buttons */}
-        <View style={[styles.sortContainer, currentStyles.card]}>
-          <Text style={[styles.sortLabel, currentStyles.text]}>Sortierung:</Text>
-          <View style={styles.sortButtonsRow}>
-            <TouchableOpacity style={[styles.sortBtn, sortBy === 'newest' && styles.sortBtnActive]} onPress={() => setSortBy('newest')}>
-              <Text style={[styles.sortBtnText, sortBy === 'newest' && styles.sortBtnTextActive]}>Neueste</Text>
-            </TouchableOpacity>
-            <TouchableOpacity style={[styles.sortBtn, sortBy === 'oldest' && styles.sortBtnActive]} onPress={() => setSortBy('oldest')}>
-              <Text style={[styles.sortBtnText, sortBy === 'oldest' && styles.sortBtnTextActive]}>Älteste</Text>
-            </TouchableOpacity>
-            <TouchableOpacity style={[styles.sortBtn, sortBy === 'alpha' && styles.sortBtnActive]} onPress={() => setSortBy('alpha')}>
-              <Text style={[styles.sortBtnText, sortBy === 'alpha' && styles.sortBtnTextActive]}>A-Z</Text>
-            </TouchableOpacity>
-          </View>
-        </View>
+        <TouchableOpacity
+          style={[styles.tabButton, activeTab === 'more' && styles.tabButtonActive]}
+          onPress={() => setActiveTab('more')}
+        >
+          <Text style={[styles.tabButtonText, activeTab === 'more' && styles.tabButtonTextActive]}>
+            ⚙️ Mehr & Info
+          </Text>
+        </TouchableOpacity>
+      </View>
 
-        <View style={[styles.cardRow, currentStyles.card]}>
-          <Text style={[styles.rowText, currentStyles.text]}>Mehrere PDFs zusammenführen</Text>
-          <Switch
-            value={isMergingMode}
-            onValueChange={(val) => {
-              setIsMergingMode(val);
-              setSelectedForMerge([]);
-            }}
-          />
-        </View>
+      <SafeAreaView style={styles.flexOne}>
+        {activeTab === 'home' ? (
+          <ScrollView contentContainerStyle={styles.content}>
+            {/* Datei hinzufügen & Kamera */}
+            <View style={styles.buttonRow}>
+              <TouchableOpacity style={[styles.pickerButton, { flex: 1, marginRight: 6 }]} onPress={pickDocument}>
+                <Text style={styles.pickerButtonText}>📂 PDF wählen</Text>
+              </TouchableOpacity>
+              <TouchableOpacity style={[styles.pickerButton, { flex: 1, marginLeft: 6, backgroundColor: '#059669' }]} onPress={takePhotoAndSaveAsPdf}>
+                <Text style={styles.pickerButtonText}>📷 Foto-Scan</Text>
+              </TouchableOpacity>
+            </View>
 
-        {isMergingMode && (
-          <TouchableOpacity style={[styles.actionBtn, { backgroundColor: '#10b981', marginBottom: 12 }]} onPress={executeMerge}>
-            <Text style={styles.actionBtnText}>🔗 Ausgewählte ({selectedForMerge.length}) zusammenführen</Text>
-          </TouchableOpacity>
-        )}
-
-        <View style={styles.listHeaderRow}>
-          <Text style={[styles.listHeading, currentStyles.subText]}>Dokumente ({sortedPdfs.length}):</Text>
-          {sortedPdfs.length > 0 && (
-            <TouchableOpacity onPress={deleteAllPdfs} style={styles.deleteAllBtn}>
-              <Text style={styles.deleteAllBtnText}>🗑️ Alle löschen</Text>
-            </TouchableOpacity>
-          )}
-        </View>
-
-        {/* PDF Liste */}
-        {sortedPdfs.map((item) => {
-          const isSelected = selectedForMerge.includes(item.id);
-          return (
-            <TouchableOpacity
-              key={item.id}
-              style={[styles.pdfCard, currentStyles.card, isSelected && styles.pdfCardSelected]}
-              onPress={() => {
-                if (isMergingMode) toggleSelectForMerge(item.id);
-                else openPreview(item);
-              }}
-            >
-              <View style={styles.pdfInfo}>
-                <Text style={[styles.pdfTitle, currentStyles.text]} numberOfLines={1}>{item.title}</Text>
-                <Text style={[styles.dateText, currentStyles.subText]}>{item.date}</Text>
+            {/* Sortier-Buttons */}
+            <View style={[styles.sortContainer, currentStyles.card]}>
+              <Text style={[styles.sortLabel, currentStyles.text]}>Sortierung:</Text>
+              <View style={styles.sortButtonsRow}>
+                <TouchableOpacity style={[styles.sortBtn, sortBy === 'newest' && styles.sortBtnActive]} onPress={() => setSortBy('newest')}>
+                  <Text style={[styles.sortBtnText, sortBy === 'newest' && styles.sortBtnTextActive]}>Neueste</Text>
+                </TouchableOpacity>
+                <TouchableOpacity style={[styles.sortBtn, sortBy === 'oldest' && styles.sortBtnActive]} onPress={() => setSortBy('oldest')}>
+                  <Text style={[styles.sortBtnText, sortBy === 'oldest' && styles.sortBtnTextActive]}>Älteste</Text>
+                </TouchableOpacity>
+                <TouchableOpacity style={[styles.sortBtn, sortBy === 'alpha' && styles.sortBtnActive]} onPress={() => setSortBy('alpha')}>
+                  <Text style={[styles.sortBtnText, sortBy === 'alpha' && styles.sortBtnTextActive]}>A-Z</Text>
+                </TouchableOpacity>
               </View>
+            </View>
 
-              {!isMergingMode && (
-                <View style={styles.actionButtons} onStartShouldSetResponder={() => true}>
-                  <TouchableOpacity style={styles.iconButton} onPress={() => savePdfToDeviceFolder(item)}>
-                    <Text style={styles.iconText}>💾</Text>
-                  </TouchableOpacity>
-                  <TouchableOpacity style={styles.deleteButton} onPress={() => deletePdf(item.id)}>
-                    <Text style={styles.deleteButtonText}>✕</Text>
-                  </TouchableOpacity>
+            {/* Mehrere PDFs zusammenführen */}
+            <View style={[styles.cardRow, currentStyles.card]}>
+              <Text style={[styles.rowText, currentStyles.text]}>Mehrere PDFs zusammenführen</Text>
+              <Switch
+                value={isMergingMode}
+                onValueChange={(val) => {
+                  setIsMergingMode(val);
+                  setSelectedForMerge([]);
+                }}
+              />
+            </View>
+
+            {isMergingMode && (
+              <TouchableOpacity style={[styles.actionBtn, { backgroundColor: '#10b981', marginBottom: 12 }]} onPress={executeMerge}>
+                <Text style={styles.actionBtnText}>🔗 Ausgewählte ({selectedForMerge.length}) zusammenführen</Text>
+              </TouchableOpacity>
+            )}
+
+            <View style={styles.listHeaderRow}>
+              <Text style={[styles.listHeading, currentStyles.subText]}>Dokumente ({sortedPdfs.length}):</Text>
+              {sortedPdfs.length > 0 && (
+                <TouchableOpacity onPress={deleteAllPdfs} style={styles.deleteAllBtn}>
+                  <Text style={styles.deleteAllBtnText}>🗑️ Alle löschen</Text>
+                </TouchableOpacity>
+              )}
+            </View>
+
+            {/* PDF Liste */}
+            {sortedPdfs.map((item) => {
+              const isSelected = selectedForMerge.includes(item.id);
+              return (
+                <TouchableOpacity
+                  key={item.id}
+                  style={[styles.pdfCard, currentStyles.card, isSelected && styles.pdfCardSelected]}
+                  onPress={() => {
+                    if (isMergingMode) toggleSelectForMerge(item.id);
+                    else openPreview(item);
+                  }}
+                >
+                  <View style={styles.pdfInfo}>
+                    <Text style={[styles.pdfTitle, currentStyles.text]} numberOfLines={1}>{item.title}</Text>
+                    <Text style={[styles.dateText, currentStyles.subText]}>{item.date}</Text>
+                  </View>
+
+                  {!isMergingMode && (
+                    <View style={styles.actionButtons} onStartShouldSetResponder={() => true}>
+                      <TouchableOpacity style={styles.iconButton} onPress={() => savePdfToDeviceFolder(item)}>
+                        <Text style={styles.iconText}>💾</Text>
+                      </TouchableOpacity>
+                      <TouchableOpacity style={styles.deleteButton} onPress={() => deletePdf(item.id)}>
+                        <Text style={styles.deleteButtonText}>✕</Text>
+                      </TouchableOpacity>
+                    </View>
+                  )}
+                </TouchableOpacity>
+              );
+            })}
+
+            {sortedPdfs.length === 0 && (
+              <Text style={[styles.emptyText, currentStyles.subText]}>Noch keine PDFs vorhanden.</Text>
+            )}
+          </ScrollView>
+        ) : (
+          /* TAB 2: DARK MODE, AUF-/ZUKLAPPBARES BENUTZERHANDBUCH & ENTWICKLERINFO */
+          <ScrollView contentContainerStyle={styles.content}>
+            {/* Dark Mode Switch */}
+            <View style={[styles.cardRow, currentStyles.card]}>
+              <Text style={[styles.rowText, currentStyles.text]}>🌙 Dark Mode</Text>
+              <Switch value={isDarkMode} onValueChange={toggleTheme} />
+            </View>
+
+            {/* Auf- und zuklappbares Benutzerhandbuch (Standard: zugeklappt) */}
+            <View style={[styles.accordionCard, currentStyles.card]}>
+              <TouchableOpacity
+                style={styles.accordionHeader}
+                onPress={() => setIsGuideExpanded((prev) => !prev)}
+                activeOpacity={0.75}
+              >
+                <Text style={[styles.rowText, currentStyles.text]}>📖 Benutzerhandbuch</Text>
+                <Text style={[styles.accordionIcon, currentStyles.subText]}>
+                  {isGuideExpanded ? '▲ Zuklappen' : '▼ Aufklappen'}
+                </Text>
+              </TouchableOpacity>
+
+              {isGuideExpanded && (
+                <View style={[styles.accordionBody, currentStyles.divider]}>
+                  <Text style={[styles.guideHeading, currentStyles.text]}>1. PDF hinzufügen oder einscannen</Text>
+                  <Text style={[styles.guideText, currentStyles.subText]}>
+                    • PDF wählen: Tippe im Tab „Dokumente“ auf „PDF wählen“, um eine oder mehrere vorhandene PDF-Dateien von deinem Gerät zu laden.{'\n'}
+                    • Foto-Scan: Tippe auf „Foto-Scan“, richte die Kamera auf ein Blatt oder Dokument und speichere es automatisch als PDF.
+                  </Text>
+
+                  <Text style={[styles.guideHeading, currentStyles.text, { marginTop: 12 }]}>2. Liste sortieren & mehrere PDFs verbinden</Text>
+                  <Text style={[styles.guideText, currentStyles.subText]}>
+                    • Sortierung: Wähle „Neueste“, „Älteste“ oder „A-Z“, um deine Dokumente schnell zu ordnen.{'\n'}
+                    • Zusammenführen: Schalte „Mehrere PDFs zusammenführen“ ein, tippe auf die gewünschten Dateien in der Liste und drücke auf „Ausgewählte (...) zusammenführen“.
+                  </Text>
+
+                  <Text style={[styles.guideHeading, currentStyles.text, { marginTop: 12 }]}>3. Seiten ansehen & bearbeiten</Text>
+                  <Text style={[styles.guideText, currentStyles.subText]}>
+                    • Öffnen: Tippe auf ein Dokument in der Liste, um die Vorschau zu öffnen.{'\n'}
+                    • Seiten markieren: Tippe oben auf „S. 1“, „S. 2“ usw. (oder auf „Alle markieren“), um gezielt Seiten auszuwählen.{'\n'}
+                    • Drehen, verschieben & löschen: Drehe Seiten um 90° nach links/rechts, schiebe sie mit „Nach vorne“ oder „Nach hinten“ an die richtige Stelle oder entferne unerwünschte Seiten mit „Löschen“.{'\n'}
+                    • Speichern: Tippe auf „In Liste übernehmen“, um Änderungen in deiner App zu sichern, oder auf „Auf Handy speichern“, um die Datei in einem Ordner auf deinem Gerät abzulegen.
+                  </Text>
+
+                  <Text style={[styles.guideHeading, currentStyles.text, { marginTop: 12 }]}>4. Darstellung & Hilfe</Text>
+                  <Text style={[styles.guideText, currentStyles.subText]}>
+                    • Dark Mode: Schalte den Dark Mode hier oben ein oder aus, je nachdem welche Helligkeit für deine Augen angenehmer ist.{'\n'}
+                    • Kontakt: Bei Fragen oder Rückmeldungen findest du die Kontaktdaten unten in der Entwicklerinfo.
+                  </Text>
                 </View>
               )}
-            </TouchableOpacity>
-          );
-        })}
+            </View>
 
-        {sortedPdfs.length === 0 && (
-          <Text style={[styles.emptyText, currentStyles.subText]}>Noch keine PDFs vorhanden.</Text>
-        )}
-
-        {/* Entwicklerinfo */}
-        <View style={[styles.developerCard, currentStyles.card]}>
-          <Text style={[styles.devTitle, currentStyles.text]}>👨‍💻 Entwicklerinfo</Text>
-          <Text style={[styles.devText, currentStyles.subText]}>Entwickler: Özgür Cetin</Text>
-          <Text style={[styles.devText, currentStyles.subText]}>E-Mail: ozgur.cetin@web.de</Text>
-        </View>
-      </ScrollView>
-
-      {/* BENUTZERHANDBUCH MODAL */}
-      <Modal visible={isGuideVisible} animationType="slide" transparent={false}>
-        <SafeAreaView style={[styles.modalContainer, currentStyles.container]}>
-          <View style={[styles.modalHeader, currentStyles.modalHeader]}>
-            <Text style={[styles.modalTitle, currentStyles.text]}>📖 Benutzerhandbuch</Text>
-            <TouchableOpacity style={styles.closeTopButton} onPress={() => setIsGuideVisible(false)}>
-              <Text style={styles.closeTopButtonText}>✕ Schließen</Text>
-            </TouchableOpacity>
-          </View>
-          <ScrollView contentContainerStyle={{ padding: 16 }}>
-            <Text style={[styles.guideHeading, currentStyles.text]}>1. Erste Schritte & Hauptmenü</Text>
-            <Text style={[styles.guideText, currentStyles.subText]}>
-              • Dark Mode: Über den Schalter oben lässt sich das Design anpassen.{'\n'}
-              • PDF wählen: Importiere bestehende PDF-Dateien von deinem Gerät.{'\n'}
-              • Foto-Scan: Nutze die Kamera, um Dokumente zu scannen und als PDF zu sichern.{'\n'}
-              • Sortierung: Sortiere deine Liste nach Neuesten, Ältesten oder Alphabet (A-Z).
-            </Text>
-
-            <Text style={[styles.guideHeading, currentStyles.text, { marginTop: 16 }]}>2. Dokumente verwalten & zusammenführen</Text>
-            <Text style={[styles.guideText, currentStyles.subText]}>
-              • Tippe auf ein Dokument, um es im Vorschaumodus zu öffnen.{'\n'}
-              • Speichere PDFs lokal ab oder lösche sie bei Bedarf.{'\n'}
-              • Aktiviere „Mehrere PDFs zusammenführen“, wähle mindestens 2 Dateien aus und füge sie zu einer einzigen PDF-Datei zusammen.
-            </Text>
-
-            <Text style={[styles.guideHeading, currentStyles.text, { marginTop: 16 }]}>3. Vorschaumodus & Seiten-Editor</Text>
-            <Text style={[styles.guideText, currentStyles.subText]}>
-              • Seiten-Navigation: Tippe auf eine Seitennummer in der oberen Leiste, um sofort zu dieser Seite im Dokument zu springen und sie gleichzeitig zu markieren.{'\n'}
-              • Drehen: Drehe markierte Seiten (oder das gesamte Dokument) um 90° nach links oder rechts.{'\n'}
-              • Verschieben: Ändere die Reihenfolge einzelner Seiten im Dokument.{'\n'}
-              • Löschen: Entferne nicht benötigte Seiten dauerhaft aus der Datei.
-            </Text>
+            {/* Entwicklerinfo */}
+            <View style={[styles.developerCard, currentStyles.card]}>
+              <Text style={[styles.devTitle, currentStyles.text]}>👨‍💻 Entwicklerinfo</Text>
+              <Text style={[styles.devText, currentStyles.subText]}>Entwickler: Özgür Cetin</Text>
+              <Text style={[styles.devText, currentStyles.subText]}>E-Mail: ozgur.cetin@web.de</Text>
+            </View>
           </ScrollView>
-        </SafeAreaView>
-      </Modal>
+        )}
+      </SafeAreaView>
 
       {/* VORSCHAU & SEITEN-BEARBEITUNGS-MODAL */}
       <Modal visible={previewItem !== null} animationType="slide" transparent={false}>
@@ -661,7 +707,6 @@ export default function App() {
 
           {/* Steuerung & Bearbeitung unten */}
           <View style={[styles.modalFooter, currentStyles.modalFooter]}>
-            {/* Drehen-Buttons */}
             <View style={styles.inlineRow}>
               <TouchableOpacity style={[styles.rotateBtn, { marginRight: 4 }]} onPress={() => rotateSelectedPages('left')}>
                 <Text style={styles.rotateBtnText}>↺ 90° Links</Text>
@@ -672,7 +717,6 @@ export default function App() {
               </TouchableOpacity>
             </View>
 
-            {/* Verschieben & Löschen der markierten Seiten */}
             <View style={[styles.inlineRow, { marginTop: 6 }]}>
               <TouchableOpacity style={[styles.miniBtnBlue, { flex: 1, marginRight: 4 }]} onPress={() => moveSelectedPages(-1)}>
                 <Text style={styles.miniBtnText}>◀ Nach vorne</Text>
@@ -687,7 +731,6 @@ export default function App() {
               </TouchableOpacity>
             </View>
 
-            {/* Speichern in App & Handy */}
             <View style={[styles.inlineRow, { marginTop: 8 }]}>
               <TouchableOpacity style={[styles.applyModalButton, { flex: 1, marginRight: 4 }]} onPress={saveRotatedChanges}>
                 <Text style={styles.applyModalButtonText}>✔️ In Liste übernehmen</Text>
@@ -700,13 +743,15 @@ export default function App() {
           </View>
         </SafeAreaView>
       </Modal>
-    </SafeAreaView>
+    </View>
   );
 }
 
 const lightStyles = StyleSheet.create({
   container: { backgroundColor: '#f5f7fa' },
   card: { backgroundColor: '#ffffff', borderColor: '#e5e7eb' },
+  tabBar: { backgroundColor: '#ffffff', borderBottomColor: '#e5e7eb' },
+  divider: { borderTopColor: '#e5e7eb' },
   text: { color: '#1f2937' },
   subText: { color: '#6b7280' },
   modalHeader: { borderBottomColor: '#e5e7eb' },
@@ -716,6 +761,8 @@ const lightStyles = StyleSheet.create({
 const darkStyles = StyleSheet.create({
   container: { backgroundColor: '#111827' },
   card: { backgroundColor: '#1f2937', borderColor: '#374151' },
+  tabBar: { backgroundColor: '#1f2937', borderBottomColor: '#374151' },
+  divider: { borderTopColor: '#374151' },
   text: { color: '#f9fafb' },
   subText: { color: '#9ca3af' },
   modalHeader: { borderBottomColor: '#374151' },
@@ -724,10 +771,20 @@ const darkStyles = StyleSheet.create({
 
 const styles = StyleSheet.create({
   container: { flex: 1 },
-  header: { backgroundColor: '#2563eb', paddingVertical: 18, alignItems: 'center' },
-  headerTitle: { color: '#ffffff', fontSize: 20, fontWeight: 'bold' },
+  flexOne: { flex: 1 },
+  header: { width: '100%', height: 110, backgroundColor: '#0f172a', overflow: 'hidden' },
+  headerImage: { width: '100%', height: '100%' },
+  tabBar: { flexDirection: 'row', borderBottomWidth: 1 },
+  tabButton: { flex: 1, paddingVertical: 11, alignItems: 'center', borderBottomWidth: 2, borderBottomColor: 'transparent' },
+  tabButtonActive: { borderBottomColor: '#2563eb' },
+  tabButtonText: { fontSize: 13, fontWeight: '600', color: '#6b7280' },
+  tabButtonTextActive: { color: '#2563eb' },
   content: { padding: 16 },
   cardRow: { padding: 12, borderRadius: 8, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12, borderWidth: 1 },
+  accordionCard: { borderRadius: 8, marginBottom: 12, borderWidth: 1, overflow: 'hidden' },
+  accordionHeader: { padding: 12, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
+  accordionIcon: { fontSize: 12, fontWeight: '600' },
+  accordionBody: { paddingHorizontal: 12, paddingBottom: 14, paddingTop: 10, borderTopWidth: 1 },
   rowText: { fontSize: 14, fontWeight: '600' },
   buttonRow: { flexDirection: 'row', marginBottom: 12 },
   pickerButton: { backgroundColor: '#2563eb', borderRadius: 8, paddingVertical: 14, alignItems: 'center' },
@@ -756,7 +813,7 @@ const styles = StyleSheet.create({
   deleteButton: { padding: 6 },
   deleteButtonText: { fontSize: 18, color: '#ef4444', fontWeight: 'bold' },
   emptyText: { textAlign: 'center', marginTop: 20, fontStyle: 'italic' },
-  developerCard: { marginTop: 24, padding: 14, borderRadius: 8, borderWidth: 1, alignItems: 'center' },
+  developerCard: { marginTop: 12, padding: 14, borderRadius: 8, borderWidth: 1, alignItems: 'center' },
   devTitle: { fontSize: 14, fontWeight: 'bold', marginBottom: 4 },
   devText: { fontSize: 12 },
   modalContainer: { flex: 1 },
@@ -786,6 +843,6 @@ const styles = StyleSheet.create({
   miniBtnRed: { backgroundColor: '#ef4444', paddingVertical: 8, paddingHorizontal: 10, borderRadius: 6, alignItems: 'center' },
   miniBtnBlue: { backgroundColor: '#2563eb', paddingVertical: 8, paddingHorizontal: 10, borderRadius: 6, alignItems: 'center' },
   miniBtnText: { color: '#ffffff', fontSize: 12, fontWeight: '600' },
-  guideHeading: { fontSize: 15, fontWeight: 'bold' },
-  guideText: { fontSize: 13, marginTop: 4, lineHeight: 18 },
+  guideHeading: { fontSize: 14, fontWeight: 'bold' },
+  guideText: { fontSize: 13, marginTop: 4, lineHeight: 19 },
 });
