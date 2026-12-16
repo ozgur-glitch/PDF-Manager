@@ -24,8 +24,7 @@ const STORAGE_KEY = '@pdf_manager_files';
 const THEME_KEY = '@pdf_manager_theme';
 const DIRECTORY_KEY = '@pdf_manager_saved_directory';
 
-const HEADER_IMAGE_URL =
-  'https://raw.githubusercontent.com/ozgur-glitch/PDF-Manager/main/header.png';
+const HEADER_IMAGE = require('./header.png');
 
 export default function App() {
   const [pdfs, setPdfs] = useState([]);
@@ -473,7 +472,7 @@ export default function App() {
       {/* Vollbild-Header direkt oben am Rand (ohne eigene Überschrift, da in header.png enthalten) */}
       <View style={styles.header}>
         <Image
-          source={{ uri: HEADER_IMAGE_URL }}
+          source={HEADER_IMAGE}
           style={styles.headerImage}
           resizeMode="cover"
         />
