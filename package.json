@@ -1,6 +1,7 @@
+
 {
   "name": "pdf-manager",
-  "version": "1.2.0",
+  "version": "1.2.1",
   "scripts": {
     "start": "expo start",
     "android": "expo start --android",
@@ -25,6 +26,9 @@
   },
   "devDependencies": {
     "@babel/core": "^7.20.0"
+  },
+  "resolutions": {
+    "sax": "^1.4.1"
   },
   "private": true
 }
